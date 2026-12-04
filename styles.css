@@ -408,10 +408,10 @@ select:disabled {
 
 .stats dd {
   margin: 0.15rem 0 0;
-  font-size: 0.98rem;
+  font-size: 0.95rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .stats dd.is-up { color: var(--up); }
@@ -420,8 +420,13 @@ select:disabled {
 .unit {
   color: var(--muted);
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   letter-spacing: 0.04em;
+}
+
+@media (max-width: 420px) {
+  .stats { gap: 0.4rem; }
+  .stats dd { font-size: 0.82rem; }
 }
 
 .banner {
