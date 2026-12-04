@@ -1099,10 +1099,15 @@ function languageFromCountry(country) {
   return "en";
 }
 
+function showToday() {
+  document.querySelector("#today").textContent = longDate.format(new Date());
+}
+
 function setLanguage(next) {
   language = next === "sv" || next === "nb" ? next : "en";
   rebuildFormatters();
   applyStaticText();
+  showToday();
   if (fatalVisible) {
     showFatal();
     return;
