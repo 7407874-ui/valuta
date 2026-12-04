@@ -1,3 +1,5 @@
+import { NAME_DAYS } from "./namedays.js";
+
 const API = "https://api.frankfurter.dev/v2";
 const GEO_URL = "https://api.country.is/";
 const STORAGE_KEY = "valuta-pair";
@@ -1197,6 +1199,20 @@ document.addEventListener("pointerdown", (event) => {
   closeLangMenu();
 });
 
+function showNameDay() {
+  const today = new Date();
+  const names = NAME_DAYS[today.getMonth()]?.[today.getDate() - 1] ?? [];
+  const element = document.querySelector("#name-day");
+  if (!names.length) {
+    element.hidden = true;
+    element.textContent = "";
+    return;
+  }
+  element.hidden = false;
+  element.textContent = names.join(", ");
+}
+
+showNameDay();
 const manualLanguage = readManualLanguage();
 setLanguage(manualLanguage || readCachedLanguage() || "en");
 if (!manualLanguage) {

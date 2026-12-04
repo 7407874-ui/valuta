@@ -84,6 +84,22 @@ body {
   min-width: 0;
 }
 
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.65rem;
+  row-gap: 0.15rem;
+  min-width: 0;
+}
+
+.name-day {
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 .lang { position: relative; flex: none; }
 
 .lang-button {
@@ -614,6 +630,7 @@ input:focus-visible { outline-offset: 3px; }
 .custom-range[hidden],
 .lang-menu[hidden],
 .flag[hidden],
+.name-day[hidden],
 .tip[hidden],
 .retry[hidden] { display: none; }
 
