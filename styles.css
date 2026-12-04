@@ -293,16 +293,17 @@ select:disabled {
 
 .ranges {
   display: flex;
+  flex-wrap: wrap;
   width: 100%;
   padding: 0.2rem;
   gap: 0.15rem;
-  border-radius: 999px;
+  border-radius: 1rem;
   background: var(--field);
   border: 1px solid var(--line);
 }
 
 .ranges button {
-  flex: 1;
+  flex: 1 1 7.2rem;
   appearance: none;
   border: 0;
   background: transparent;
@@ -311,9 +312,36 @@ select:disabled {
   font-size: 0.9rem;
   font-weight: 650;
   min-height: 2.5rem;
-  padding: 0.4rem 0.55rem;
+  padding: 0.4rem 0.7rem;
   border-radius: 999px;
   cursor: pointer;
+}
+
+.custom-range {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.custom-range input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.custom-range input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.custom-range input[aria-invalid="true"] {
+  border-color: var(--down);
 }
 
 .ranges button[aria-checked="true"] {
@@ -512,6 +540,7 @@ input:focus-visible { outline-offset: 3px; }
 .banner[hidden],
 .chart-message[hidden],
 .chart-note[hidden],
+.custom-range[hidden],
 .tip[hidden],
 .retry[hidden] { display: none; }
 
@@ -524,8 +553,10 @@ input:focus-visible { outline-offset: 3px; }
 
   .swap { margin-bottom: 0.25rem; }
 
-  .ranges { width: auto; }
+  .ranges { width: auto; border-radius: 999px; }
   .ranges button { flex: none; padding-inline: 0.85rem; }
+
+  .custom-range { grid-template-columns: 1fr 1fr; }
 }
 
 @media (min-width: 900px) {

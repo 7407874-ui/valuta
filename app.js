@@ -4,11 +4,15 @@ const DEFAULT_FROM = "SEK";
 const DEFAULT_TO = "EUR";
 const LEADING_CURRENCIES = ["SEK", "NOK", "DKK", "EUR", "USD"];
 const RANGES = [
+  { id: "1D", label: "1 dag" },
+  { id: "1W", days: 7, label: "1 vecka" },
   { id: "1M", months: 1, label: "1 månad" },
   { id: "3M", months: 3, label: "3 månader" },
   { id: "1Y", months: 12, label: "1 år" },
   { id: "5Y", months: 60, label: "5 år" },
+  { id: "custom", label: "eget intervall" },
 ];
+const DAY_NOTE = "ECB publicerar en kurs per bankdag. Här visas senaste bankdagen mot föregående, inte en kurva under dagen.";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const displayNames = new Intl.DisplayNames(["sv"], { type: "currency" });
@@ -57,10 +61,14 @@ const statMax = document.querySelector("#stat-max");
 const statChange = document.querySelector("#stat-change");
 const rangeGroup = document.querySelector(".ranges");
 const rangeButtons = [...rangeGroup.querySelectorAll("[data-range]")];
+const customRange = document.querySelector("#custom-range");
+const rangeStart = document.querySelector("#range-start");
+const rangeEnd = document.querySelector("#range-end");
 
 let names = new Map();
 let rates = new Map();
 let rateDate = "";
+let historyStart = "1999-01-04";
 let activeRange = "1Y";
 let series = [];
 let plotted = [];
@@ -142,6 +150,10 @@ function shiftMonths(date, months) {
   const lastDay = new Date(shifted.getFullYear(), shifted.getMonth() + 1, 0).getDate();
   shifted.setDate(Math.min(date.getDate(), lastDay));
   return shifted;
+}
+
+function shiftDays(date, days) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - days);
 }
 
 function readAmount() {
@@ -403,7 +415,9 @@ function renderChart() {
   const span = endTime - startTime || 1;
 
   plotted = series.map((point) => {
-    const x = pad.left + ((Date.parse(point.date) - startTime) / span) * innerWidth;
+    const x = series.length === 1
+      ? pad.left + innerWidth / 2
+      : pad.left + ((Date.parse(point.date) - startTime) / span) * innerWidth;
     const y = pad.top + (1 - (point.rate - low) / (high - low)) * innerHeight;
     return { x, y, date: point.date, rate: point.rate };
   });
@@ -530,6 +544,52 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (series.length > 0 && chartMessage.hidden) renderChart();
 });
 
+function applyDateLimits() {
+  if (!rateDate) return;
+  rangeStart.min = historyStart;
+  rangeEnd.min = historyStart;
+  rangeStart.max = rateDate;
+  rangeEnd.max = rateDate;
+}
+
+function updateNote(sameCurrency) {
+  const parts = [];
+  if (sameCurrency) parts.push("Samma valuta — kursen är alltid 1.");
+  if (activeRange === "1D") parts.push(DAY_NOTE);
+  chartNote.hidden = parts.length === 0;
+  chartNote.textContent = parts.join(" ");
+}
+
+function readCustomInterval() {
+  const startValue = rangeStart.value;
+  const endValue = rangeEnd.value;
+  const hasBoth = Boolean(startValue && endValue);
+  const outOfRange = hasBoth && (startValue < historyStart || endValue < historyStart || startValue > rateDate || endValue > rateDate);
+  const reversed = hasBoth && startValue > endValue;
+  rangeStart.toggleAttribute("aria-invalid", reversed || outOfRange);
+  rangeEnd.toggleAttribute("aria-invalid", reversed || outOfRange);
+  if (!hasBoth) return { error: "Välj start- och slutdatum." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) {
+    return { error: "Ange giltiga datum." };
+  }
+  if (outOfRange) {
+    const first = longDate.format(parseISODate(historyStart));
+    const last = longDate.format(parseISODate(rateDate));
+    return { error: `Ange datum mellan ${first} och ${last}.` };
+  }
+  if (reversed) return { error: "Startdatumet är efter slutdatumet." };
+  return { start: parseISODate(startValue), end: parseISODate(endValue) };
+}
+
+function resolveInterval() {
+  const end = parseISODate(rateDate);
+  if (activeRange === "custom") return readCustomInterval();
+  if (activeRange === "1D") return { start: shiftDays(end, 14), end, last: 2 };
+  const range = RANGES.find((item) => item.id === activeRange);
+  if (range.days) return { start: shiftDays(end, range.days), end };
+  return { start: shiftMonths(end, range.months), end };
+}
+
 function selectRange(id) {
   if (!RANGES.some((range) => range.id === id)) return;
   activeRange = id;
@@ -538,6 +598,7 @@ function selectRange(id) {
     button.setAttribute("aria-checked", selected ? "true" : "false");
     button.tabIndex = selected ? 0 : -1;
   }
+  customRange.hidden = id !== "custom";
   loadSeries();
 }
 
@@ -573,29 +634,22 @@ async function loadSeries() {
   historySection.setAttribute("aria-busy", "true");
   hideTip();
 
-  const range = RANGES.find((item) => item.id === activeRange);
-  if (from === to) {
-    const end = parseISODate(rateDate);
-    const start = shiftMonths(end, range.months);
-    series = [
-      { date: isoDate(start), rate: 1 },
-      { date: isoDate(end), rate: 1 },
-    ];
-    chartNote.hidden = false;
-    chartNote.textContent = "Samma valuta — kursen är alltid 1.";
-    chartMessage.hidden = true;
-    renderChart();
+  updateNote(false);
+  const interval = resolveInterval();
+  if (interval.error) {
+    series = [];
+    clearStats();
+    showChartMessage(interval.error, false);
     historySection.setAttribute("aria-busy", "false");
     return;
   }
 
-  chartNote.hidden = true;
   showChartMessage("Hämtar historik…", false);
   clearStats();
 
-  const end = parseISODate(rateDate);
-  const start = shiftMonths(end, range.months);
-  const url = `${API}/providers/ecb/rates?base=${encodeURIComponent(from)}&quotes=${encodeURIComponent(to)}&from=${isoDate(start)}&to=${isoDate(end)}`;
+  const startIso = isoDate(interval.start);
+  const endIso = isoDate(interval.end);
+  const url = `${API}/providers/ecb/rates?base=${encodeURIComponent(from)}&quotes=${encodeURIComponent(to)}&from=${startIso}&to=${endIso}`;
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
 
   try {
@@ -604,14 +658,25 @@ async function loadSeries() {
     if (!Array.isArray(payload)) throw new Error("http");
     series = payload
       .filter((row) => row && row.quote === to && typeof row.rate === "number" && typeof row.date === "string")
+      .filter((row) => row.date >= startIso && row.date <= endIso)
       .map((row) => ({ date: row.date, rate: row.rate }))
       .sort((a, b) => a.date.localeCompare(b.date));
-    if (series.length === 0) {
-      showChartMessage("Ingen historik för den här perioden.", false);
+    if (interval.last) series = series.slice(-interval.last);
+    if (from === to) series = series.map((point) => ({ date: point.date, rate: 1 }));
+    if (series.length === 0 || (activeRange === "1D" && series.length < 2)) {
+      const empty = series.length === 0
+        ? (activeRange === "1M" || activeRange === "3M" || activeRange === "1Y" || activeRange === "5Y"
+          ? "Ingen historik för den här perioden."
+          : "Ingen historik för den här perioden. ECB publicerar kurser på bankdagar.")
+        : "Det finns inte två bankdagar att jämföra.";
+      series = [];
+      showChartMessage(empty, false);
       clearStats();
+      updateNote(false);
       return;
     }
     chartMessage.hidden = true;
+    updateNote(from === to);
     renderChart();
   } catch (error) {
     if (token !== seriesToken || error.name === "AbortError") return;
@@ -643,9 +708,10 @@ async function init() {
 
   try {
     const signal = AbortSignal.timeout(20000);
-    const [currencyPayload, ratePayload] = await Promise.all([
+    const [currencyPayload, ratePayload, providerPayload] = await Promise.all([
       fetchJson(`${API}/currencies`, signal).catch(() => null),
       fetchJson(`${API}/providers/ecb/rates?base=EUR`, signal),
+      fetchJson(`${API}/providers/ecb`, signal).catch(() => null),
     ]);
     if (!Array.isArray(ratePayload) || ratePayload.length === 0) throw new Error("http");
 
@@ -665,6 +731,8 @@ async function init() {
     }
     if (!rates.has("EUR")) rates.set("EUR", 1);
     if (!rateDate || rates.size < 2) throw new Error("http");
+    if (providerPayload && typeof providerPayload.start_date === "string") historyStart = providerPayload.start_date;
+    applyDateLimits();
 
     const stored = readStoredPair();
     fillSelect(fromSelect, stored?.from || DEFAULT_FROM);
@@ -695,6 +763,12 @@ swapButton.addEventListener("click", () => {
 });
 chartRetry.addEventListener("click", () => {
   loadSeries();
+});
+rangeStart.addEventListener("change", () => {
+  if (activeRange === "custom") loadSeries();
+});
+rangeEnd.addEventListener("change", () => {
+  if (activeRange === "custom") loadSeries();
 });
 
 init();
