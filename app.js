@@ -1,34 +1,220 @@
 const API = "https://api.frankfurter.dev/v2";
+const GEO_URL = "https://api.country.is/";
 const STORAGE_KEY = "valuta-pair";
+const LANG_KEY = "valuta-lang";
+const LANG_MANUAL_KEY = "valuta-lang-manual";
 const DEFAULT_FROM = "SEK";
 const DEFAULT_TO = "EUR";
 const LEADING_CURRENCIES = ["SEK", "NOK", "DKK", "EUR", "USD"];
 const RANGES = [
-  { id: "1D", label: "1 dag" },
-  { id: "1W", days: 7, label: "1 vecka" },
-  { id: "1M", months: 1, label: "1 månad" },
-  { id: "3M", months: 3, label: "3 månader" },
-  { id: "1Y", months: 12, label: "1 år" },
-  { id: "5Y", months: 60, label: "5 år" },
-  { id: "custom", label: "eget intervall" },
+  { id: "1D" },
+  { id: "1W", days: 7 },
+  { id: "1M", months: 1 },
+  { id: "3M", months: 3 },
+  { id: "1Y", months: 12 },
+  { id: "5Y", months: 60 },
+  { id: "custom" },
 ];
-const DAY_NOTE = "ECB publicerar en kurs per bankdag. Här visas senaste bankdagen mot föregående, inte en kurva under dagen.";
+
+const STRINGS = {
+  en: {
+    pageTitle: "Valuta — convert amounts",
+    pageDescription: "Convert amounts between currencies using the European Central Bank's daily reference rates.",
+    lede: "Convert amounts using the European Central Bank's daily reference rates.",
+    convertTitle: "Convert an amount",
+    amount: "Amount",
+    from: "From",
+    to: "To",
+    swap: "Swap currencies",
+    language: "Language",
+    loadingRates: "Fetching rates…",
+    loadingLive: "Fetching rates.",
+    historyTitle: "Historical development",
+    period: "Time range",
+    "range.1D": "1 day",
+    "range.1W": "1 week",
+    "range.1M": "1 mo",
+    "range.3M": "3 mo",
+    "range.1Y": "1 yr",
+    "range.5Y": "5 yr",
+    "range.custom": "Custom range",
+    "ariaRange.1D": "1 day",
+    "ariaRange.1W": "1 week",
+    "ariaRange.1M": "1 month",
+    "ariaRange.3M": "3 months",
+    "ariaRange.1Y": "1 year",
+    "ariaRange.5Y": "5 years",
+    "ariaRange.custom": "custom range",
+    startDate: "Start date",
+    endDate: "End date",
+    retry: "Try again",
+    low: "Low",
+    high: "High",
+    change: "Change",
+    footerLead: "Rates from the ",
+    ecbName: "European Central Bank",
+    footerVia: " via ",
+    footerTail: ". Reference rates, not a bank or card rate.",
+    ratesFailed: "Rates could not be loaded.",
+    ratesError: "Could not load exchange rates. Check your connection and try again.",
+    enterAmount: "Enter an amount.",
+    invalidAmount: "Enter a valid amount.",
+    missingRate: "No rate is available for this currency pair.",
+    equals: "equals",
+    rateLabel: "Rate",
+    updated: "Last updated",
+    pairTo: "to",
+    sameCurrency: "Same currency — the rate is always 1.",
+    dayNote: "The ECB publishes one rate per business day. This compares the latest business day with the previous one, not an intraday curve.",
+    chooseDates: "Choose a start and end date.",
+    invalidDates: "Enter valid dates.",
+    outOfRange: "Enter dates between {start} and {end}.",
+    reversed: "The start date is after the end date.",
+    loadingHistory: "Loading history…",
+    noHistory: "No history for this period.",
+    noHistoryBusiness: "No history for this period. The ECB publishes rates on business days.",
+    noTwoDays: "There are not two business days to compare.",
+    historyError: "Could not load the history. Check your connection and try again.",
+    directionUp: "increase",
+    directionDown: "decrease",
+    directionFlat: "unchanged",
+    chartSummary: "Development for {from} to {to}, {range}. From {first} to {last}. Low {min}, high {max}, {direction} {change}.",
+  },
+  sv: {
+    pageTitle: "Valuta — växla belopp",
+    pageDescription: "Räkna om belopp mellan valutor med Europeiska centralbankens dagliga referenskurser.",
+    lede: "Räkna om belopp med Europeiska centralbankens dagliga referenskurser.",
+    convertTitle: "Omvandla belopp",
+    amount: "Belopp",
+    from: "Från",
+    to: "Till",
+    swap: "Byt valutor",
+    language: "Språk",
+    loadingRates: "Hämtar kurser…",
+    loadingLive: "Hämtar kurser.",
+    historyTitle: "Historisk utveckling",
+    period: "Tidsperiod",
+    "range.1D": "1 dag",
+    "range.1W": "1 vecka",
+    "range.1M": "1 mån",
+    "range.3M": "3 mån",
+    "range.1Y": "1 år",
+    "range.5Y": "5 år",
+    "range.custom": "Eget intervall",
+    "ariaRange.1D": "1 dag",
+    "ariaRange.1W": "1 vecka",
+    "ariaRange.1M": "1 månad",
+    "ariaRange.3M": "3 månader",
+    "ariaRange.1Y": "1 år",
+    "ariaRange.5Y": "5 år",
+    "ariaRange.custom": "eget intervall",
+    startDate: "Startdatum",
+    endDate: "Slutdatum",
+    retry: "Försök igen",
+    low: "Lägsta",
+    high: "Högsta",
+    change: "Förändring",
+    footerLead: "Kurser från ",
+    ecbName: "Europeiska centralbanken",
+    footerVia: " via ",
+    footerTail: ". Referenskurser, inte en bank- eller betalkurs.",
+    ratesFailed: "Kurserna kunde inte hämtas.",
+    ratesError: "Kunde inte hämta växelkurserna. Kontrollera anslutningen och försök igen.",
+    enterAmount: "Ange ett belopp.",
+    invalidAmount: "Ange ett giltigt belopp.",
+    missingRate: "Kursen saknas för det här valutaparet.",
+    equals: "motsvarar",
+    rateLabel: "Kurs",
+    updated: "Senast uppdaterad",
+    pairTo: "till",
+    sameCurrency: "Samma valuta — kursen är alltid 1.",
+    dayNote: "ECB publicerar en kurs per bankdag. Här visas senaste bankdagen mot föregående, inte en kurva under dagen.",
+    chooseDates: "Välj start- och slutdatum.",
+    invalidDates: "Ange giltiga datum.",
+    outOfRange: "Ange datum mellan {start} och {end}.",
+    reversed: "Startdatumet är efter slutdatumet.",
+    loadingHistory: "Hämtar historik…",
+    noHistory: "Ingen historik för den här perioden.",
+    noHistoryBusiness: "Ingen historik för den här perioden. ECB publicerar kurser på bankdagar.",
+    noTwoDays: "Det finns inte två bankdagar att jämföra.",
+    historyError: "Kunde inte hämta historiken. Kontrollera anslutningen och försök igen.",
+    directionUp: "uppgång",
+    directionDown: "nedgång",
+    directionFlat: "oförändrad kurs",
+    chartSummary: "Utveckling för {from} till {to}, {range}. Från {first} till {last}. Lägsta {min}, högsta {max}, {direction} {change}.",
+  },
+  nb: {
+    pageTitle: "Valuta — veksle beløp",
+    pageDescription: "Regn om beløp mellom valutaer med Den europeiske sentralbankens daglige referansekurser.",
+    lede: "Regn om beløp med Den europeiske sentralbankens daglige referansekurser.",
+    convertTitle: "Regn om beløp",
+    amount: "Beløp",
+    from: "Fra",
+    to: "Til",
+    swap: "Bytt valutaer",
+    language: "Språk",
+    loadingRates: "Henter kurser…",
+    loadingLive: "Henter kurser.",
+    historyTitle: "Historisk utvikling",
+    period: "Tidsperiode",
+    "range.1D": "1 dag",
+    "range.1W": "1 uke",
+    "range.1M": "1 mnd",
+    "range.3M": "3 mnd",
+    "range.1Y": "1 år",
+    "range.5Y": "5 år",
+    "range.custom": "Eget intervall",
+    "ariaRange.1D": "1 dag",
+    "ariaRange.1W": "1 uke",
+    "ariaRange.1M": "1 måned",
+    "ariaRange.3M": "3 måneder",
+    "ariaRange.1Y": "1 år",
+    "ariaRange.5Y": "5 år",
+    "ariaRange.custom": "eget intervall",
+    startDate: "Startdato",
+    endDate: "Sluttdato",
+    retry: "Prøv igjen",
+    low: "Laveste",
+    high: "Høyeste",
+    change: "Endring",
+    footerLead: "Kurser fra ",
+    ecbName: "Den europeiske sentralbank",
+    footerVia: " via ",
+    footerTail: ". Referansekurser, ikke en bank- eller betalingskurs.",
+    ratesFailed: "Kursene kunne ikke hentes.",
+    ratesError: "Kunne ikke hente valutakursene. Kontroller tilkoblingen og prøv igjen.",
+    enterAmount: "Angi et beløp.",
+    invalidAmount: "Angi et gyldig beløp.",
+    missingRate: "Kursen mangler for dette valutaparet.",
+    equals: "tilsvarer",
+    rateLabel: "Kurs",
+    updated: "Sist oppdatert",
+    pairTo: "til",
+    sameCurrency: "Samme valuta — kursen er alltid 1.",
+    dayNote: "ECB publiserer én kurs per virkedag. Her vises siste virkedag mot den forrige, ikke en kurve gjennom dagen.",
+    chooseDates: "Velg start- og sluttdato.",
+    invalidDates: "Angi gyldige datoer.",
+    outOfRange: "Angi datoer mellom {start} og {end}.",
+    reversed: "Startdatoen er etter sluttdatoen.",
+    loadingHistory: "Henter historikk…",
+    noHistory: "Ingen historikk for denne perioden.",
+    noHistoryBusiness: "Ingen historikk for denne perioden. ECB publiserer kurser på virkedager.",
+    noTwoDays: "Det finnes ikke to virkedager å sammenligne.",
+    historyError: "Kunne ikke hente historikken. Kontroller tilkoblingen og prøv igjen.",
+    directionUp: "oppgang",
+    directionDown: "nedgang",
+    directionFlat: "uendret kurs",
+    chartSummary: "Utvikling for {from} til {to}, {range}. Fra {first} til {last}. Laveste {min}, høyeste {max}, {direction} {change}.",
+  },
+};
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const displayNames = new Intl.DisplayNames(["sv"], { type: "currency" });
-const longDate = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", year: "numeric" });
-const shortDate = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", year: "numeric" });
-const percentFormat = new Intl.NumberFormat("sv-SE", {
-  style: "percent",
-  signDisplay: "exceptZero",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const unsignedPercent = new Intl.NumberFormat("sv-SE", {
-  style: "percent",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+let language = "en";
+let displayNames;
+let longDate;
+let shortDate;
+let percentFormat;
+let unsignedPercent;
 const namedFormats = new Map();
 const plainFormats = new Map();
 
@@ -77,6 +263,68 @@ let seriesToken = 0;
 let seriesAbort = null;
 let liveTimer = 0;
 let loadingRates = false;
+let ratesReady = false;
+let fatalVisible = false;
+let chartNoticeKey = null;
+let noteSameCurrency = false;
+
+function intlLocale() {
+  if (language === "sv") return "sv-SE";
+  if (language === "nb") return "nb-NO";
+  return "en-US";
+}
+
+function htmlLanguage() {
+  if (language === "sv") return "sv";
+  if (language === "nb") return "nb";
+  return "en-US";
+}
+
+function t(key) {
+  return STRINGS[language][key] ?? STRINGS.en[key] ?? key;
+}
+
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
+}
+
+function rebuildFormatters() {
+  const locale = intlLocale();
+  displayNames = new Intl.DisplayNames([locale], { type: "currency" });
+  longDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" });
+  shortDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+  percentFormat = new Intl.NumberFormat(locale, {
+    style: "percent",
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  unsignedPercent = new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  namedFormats.clear();
+  plainFormats.clear();
+}
+
+function pairPhrase(from, to) {
+  return `${from} ${t("pairTo")} ${to}`;
+}
+
+function applyStaticText() {
+  document.documentElement.lang = htmlLanguage();
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = t(element.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAria));
+  });
+  document.querySelectorAll("[data-i18n-content]").forEach((element) => {
+    element.setAttribute("content", t(element.dataset.i18nContent));
+  });
+  if (!fromSelect.value || !toSelect.value) chartPair.textContent = pairPhrase(DEFAULT_FROM, DEFAULT_TO);
+}
 
 function currencyName(code) {
   try {
@@ -90,7 +338,7 @@ function currencyName(code) {
 
 function fractionDigits(currency) {
   try {
-    return new Intl.NumberFormat("sv-SE", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+    return new Intl.NumberFormat(intlLocale(), { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
   } catch {
     return 2;
   }
@@ -100,7 +348,7 @@ function formatPlain(value, currency) {
   let format = plainFormats.get(currency);
   if (!format) {
     const digits = fractionDigits(currency);
-    format = new Intl.NumberFormat("sv-SE", {
+    format = new Intl.NumberFormat(intlLocale(), {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
@@ -113,7 +361,7 @@ function formatNamed(value, currency) {
   let format = namedFormats.get(currency);
   if (!format) {
     const digits = fractionDigits(currency);
-    format = new Intl.NumberFormat("sv-SE", {
+    format = new Intl.NumberFormat(intlLocale(), {
       style: "currency",
       currency,
       currencyDisplay: "name",
@@ -128,7 +376,7 @@ function formatNamed(value, currency) {
 function formatRate(value) {
   const abs = Math.abs(value);
   const maximumFractionDigits = abs >= 100 ? 2 : abs >= 1 ? 4 : 6;
-  return new Intl.NumberFormat("sv-SE", {
+  return new Intl.NumberFormat(intlLocale(), {
     minimumFractionDigits: 2,
     maximumFractionDigits,
   }).format(value);
@@ -237,32 +485,34 @@ function fillSelect(select, selected) {
   select.disabled = false;
 }
 
-function showFatal(message) {
+function showFatal() {
+  fatalVisible = true;
   banner.replaceChildren();
   const text = document.createElement("p");
-  text.textContent = message;
+  text.textContent = t("ratesError");
   const button = document.createElement("button");
   button.type = "button";
   button.className = "retry";
-  button.textContent = "Försök igen";
+  button.textContent = t("retry");
   button.addEventListener("click", () => {
     init();
   });
   banner.append(text, button);
   banner.hidden = false;
-  resultKicker.textContent = "Kurserna kunde inte hämtas.";
+  resultKicker.textContent = t("ratesFailed");
   resultAmount.textContent = "–";
   resultCode.textContent = "";
   resultRate.textContent = "";
   resultDate.textContent = "";
-  scheduleLive(message);
+  scheduleLive(t("ratesError"));
 }
 
 function scheduleLive(text) {
   window.clearTimeout(liveTimer);
   liveTimer = window.setTimeout(() => {
-    live.textContent = text;
+    if (live.textContent !== text) live.textContent = text;
   }, 500);
+  live.textContent = text;
 }
 
 function renderResult() {
@@ -272,32 +522,32 @@ function renderResult() {
   if (!from || !to || !rateDate) return;
 
   const parsed = readAmount();
-  const dateLabel = `Senast uppdaterad ${longDate.format(parseISODate(rateDate))} (ECB)`;
+  const dateLabel = `${t("updated")} ${longDate.format(parseISODate(rateDate))} (ECB)`;
   resultDate.textContent = dateLabel;
 
   if (parsed.state === "empty" || parsed.state === "partial" && parsed.value === undefined) {
     amountInput.setAttribute("aria-invalid", "false");
-    resultKicker.textContent = "Ange ett belopp.";
+    resultKicker.textContent = t("enterAmount");
     resultAmount.textContent = "–";
     resultCode.textContent = "";
     resultRate.textContent = "";
-    scheduleLive(`Ange ett belopp. ${dateLabel}`);
+    scheduleLive(`${t("enterAmount")} ${dateLabel}`);
     return;
   }
   if (parsed.state === "invalid") {
     amountInput.setAttribute("aria-invalid", "true");
-    resultKicker.textContent = "Ange ett giltigt belopp.";
+    resultKicker.textContent = t("invalidAmount");
     resultAmount.textContent = "–";
     resultCode.textContent = "";
     resultRate.textContent = "";
-    scheduleLive(`Ange ett giltigt belopp. ${dateLabel}`);
+    scheduleLive(`${t("invalidAmount")} ${dateLabel}`);
     return;
   }
 
   amountInput.setAttribute("aria-invalid", "false");
   const rate = pairRate(from, to);
   if (rate === null) {
-    resultKicker.textContent = "Kursen saknas för det här valutaparet.";
+    resultKicker.textContent = t("missingRate");
     resultAmount.textContent = "–";
     resultCode.textContent = "";
     resultRate.textContent = "";
@@ -306,13 +556,13 @@ function renderResult() {
   }
 
   const converted = parsed.value * rate;
-  resultKicker.textContent = `${formatPlain(parsed.value, from)} ${from} motsvarar`;
+  resultKicker.textContent = `${formatPlain(parsed.value, from)} ${from} ${t("equals")}`;
   resultAmount.textContent = formatPlain(converted, to);
   resultCode.textContent = to;
-  resultRate.textContent = `Kurs: 1 ${from} = ${formatRate(rate)} ${to}`;
+  resultRate.textContent = `${t("rateLabel")}: 1 ${from} = ${formatRate(rate)} ${to}`;
   let spoken;
   try {
-    spoken = `${formatNamed(parsed.value, from)} motsvarar ${formatNamed(converted, to)}. ${resultRate.textContent}. ${dateLabel}`;
+    spoken = `${formatNamed(parsed.value, from)} ${t("equals")} ${formatNamed(converted, to)}. ${resultRate.textContent}. ${dateLabel}`;
   } catch {
     spoken = `${resultKicker.textContent} ${resultAmount.textContent} ${to}. ${resultRate.textContent}. ${dateLabel}`;
   }
@@ -332,8 +582,19 @@ function hideTip() {
   tip.hidden = true;
 }
 
-function showChartMessage(text, retry) {
-  chartMessageText.textContent = text;
+function chartNoticeText(key) {
+  if (key === "outOfRange") {
+    return fill(t("outOfRange"), {
+      start: longDate.format(parseISODate(historyStart)),
+      end: longDate.format(parseISODate(rateDate)),
+    });
+  }
+  return t(key);
+}
+
+function showChartMessage(key, retry) {
+  chartNoticeKey = key;
+  chartMessageText.textContent = chartNoticeText(key);
   chartRetry.hidden = !retry;
   chartMessage.hidden = false;
   chartCanvas.replaceChildren();
@@ -342,7 +603,7 @@ function showChartMessage(text, retry) {
 }
 
 function rangeLabel() {
-  return RANGES.find((range) => range.id === activeRange)?.label || "";
+  return t(`ariaRange.${activeRange}`);
 }
 
 function statNode(value, code) {
@@ -434,10 +695,20 @@ function renderChart() {
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
   });
-  const direction = stats.change > 0 ? "uppgång" : stats.change < 0 ? "nedgång" : "oförändrad kurs";
+  const direction = stats.change > 0 ? t("directionUp") : stats.change < 0 ? t("directionDown") : t("directionFlat");
   svg.setAttribute(
     "aria-label",
-    `Utveckling för ${from} till ${to}, ${rangeLabel()}. Från ${formatRate(stats.first)} till ${formatRate(stats.last)}. Lägsta ${formatRate(stats.min)}, högsta ${formatRate(stats.max)}, ${direction} ${unsignedPercent.format(Math.abs(stats.change))}.`,
+    fill(t("chartSummary"), {
+      from,
+      to,
+      range: rangeLabel(),
+      first: formatRate(stats.first),
+      last: formatRate(stats.last),
+      min: formatRate(stats.min),
+      max: formatRate(stats.max),
+      direction,
+      change: unsignedPercent.format(Math.abs(stats.change)),
+    }),
   );
 
   const grid = svgEl("g", { "aria-hidden": "true" });
@@ -553,9 +824,10 @@ function applyDateLimits() {
 }
 
 function updateNote(sameCurrency) {
+  noteSameCurrency = sameCurrency;
   const parts = [];
-  if (sameCurrency) parts.push("Samma valuta — kursen är alltid 1.");
-  if (activeRange === "1D") parts.push(DAY_NOTE);
+  if (sameCurrency) parts.push(t("sameCurrency"));
+  if (activeRange === "1D") parts.push(t("dayNote"));
   chartNote.hidden = parts.length === 0;
   chartNote.textContent = parts.join(" ");
 }
@@ -568,16 +840,12 @@ function readCustomInterval() {
   const reversed = hasBoth && startValue > endValue;
   rangeStart.toggleAttribute("aria-invalid", reversed || outOfRange);
   rangeEnd.toggleAttribute("aria-invalid", reversed || outOfRange);
-  if (!hasBoth) return { error: "Välj start- och slutdatum." };
+  if (!hasBoth) return { error: "chooseDates" };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) {
-    return { error: "Ange giltiga datum." };
+    return { error: "invalidDates" };
   }
-  if (outOfRange) {
-    const first = longDate.format(parseISODate(historyStart));
-    const last = longDate.format(parseISODate(rateDate));
-    return { error: `Ange datum mellan ${first} och ${last}.` };
-  }
-  if (reversed) return { error: "Startdatumet är efter slutdatumet." };
+  if (outOfRange) return { error: "outOfRange" };
+  if (reversed) return { error: "reversed" };
   return { start: parseISODate(startValue), end: parseISODate(endValue) };
 }
 
@@ -630,7 +898,7 @@ async function loadSeries() {
   seriesAbort?.abort("replaced");
   const controller = new AbortController();
   seriesAbort = controller;
-  chartPair.textContent = `${from} till ${to}`;
+  chartPair.textContent = pairPhrase(from, to);
   historySection.setAttribute("aria-busy", "true");
   hideTip();
 
@@ -644,7 +912,7 @@ async function loadSeries() {
     return;
   }
 
-  showChartMessage("Hämtar historik…", false);
+  showChartMessage("loadingHistory", false);
   clearStats();
 
   const startIso = isoDate(interval.start);
@@ -666,9 +934,9 @@ async function loadSeries() {
     if (series.length === 0 || (activeRange === "1D" && series.length < 2)) {
       const empty = series.length === 0
         ? (activeRange === "1M" || activeRange === "3M" || activeRange === "1Y" || activeRange === "5Y"
-          ? "Ingen historik för den här perioden."
-          : "Ingen historik för den här perioden. ECB publicerar kurser på bankdagar.")
-        : "Det finns inte två bankdagar att jämföra.";
+          ? "noHistory"
+          : "noHistoryBusiness")
+        : "noTwoDays";
       series = [];
       showChartMessage(empty, false);
       clearStats();
@@ -676,13 +944,14 @@ async function loadSeries() {
       return;
     }
     chartMessage.hidden = true;
+    chartNoticeKey = null;
     updateNote(from === to);
     renderChart();
   } catch (error) {
     if (token !== seriesToken || error.name === "AbortError") return;
     series = [];
     clearStats();
-    showChartMessage("Kunde inte hämta historiken. Kontrollera anslutningen och försök igen.", true);
+    showChartMessage("historyError", true);
   } finally {
     if (token === seriesToken) historySection.setAttribute("aria-busy", "false");
   }
@@ -698,13 +967,15 @@ function onPairChange() {
 async function init() {
   if (loadingRates) return;
   loadingRates = true;
+  ratesReady = false;
+  fatalVisible = false;
   banner.hidden = true;
-  resultKicker.textContent = "Hämtar kurser…";
+  resultKicker.textContent = t("loadingRates");
   resultAmount.textContent = "–";
   resultCode.textContent = "";
   resultRate.textContent = "";
   resultDate.textContent = "";
-  scheduleLive("Hämtar kurser.");
+  scheduleLive(t("loadingLive"));
 
   try {
     const signal = AbortSignal.timeout(20000);
@@ -739,13 +1010,14 @@ async function init() {
     fillSelect(toSelect, stored?.to || DEFAULT_TO);
     swapButton.disabled = false;
     storePair(fromSelect.value, toSelect.value);
+    ratesReady = true;
     renderResult();
     await loadSeries();
   } catch {
     fromSelect.disabled = true;
     toSelect.disabled = true;
     swapButton.disabled = true;
-    showFatal("Kunde inte hämta växelkurserna. Kontrollera anslutningen och försök igen.");
+    showFatal();
   } finally {
     loadingRates = false;
   }
@@ -771,4 +1043,166 @@ rangeEnd.addEventListener("change", () => {
   if (activeRange === "custom") loadSeries();
 });
 
+function updateLanguageControl() {
+  document.querySelectorAll("#lang-button .flag").forEach((flag) => {
+    const visible = flag.dataset.flag === language;
+    flag.classList.toggle("is-hidden", !visible);
+    if (visible) flag.removeAttribute("hidden");
+    else flag.setAttribute("hidden", "");
+  });
+  document.querySelectorAll("#lang-menu [data-lang]").forEach((option) => {
+    option.setAttribute("aria-checked", option.dataset.lang === language ? "true" : "false");
+  });
+}
+
+function readManualLanguage() {
+  try {
+    if (localStorage.getItem(LANG_MANUAL_KEY) !== "1") return null;
+  } catch {
+    return null;
+  }
+  return readCachedLanguage();
+}
+
+function storeManualLanguage(value) {
+  storeLanguage(value);
+  try {
+    localStorage.setItem(LANG_MANUAL_KEY, "1");
+  } catch {
+    /* The choice still applies for this visit. */
+  }
+}
+
+function readCachedLanguage() {
+  try {
+    const value = localStorage.getItem(LANG_KEY);
+    if (value === "sv" || value === "nb" || value === "en") return value;
+  } catch {
+    /* Storage can be blocked. English is used until the next visit. */
+  }
+  return null;
+}
+
+function storeLanguage(value) {
+  try {
+    localStorage.setItem(LANG_KEY, value);
+  } catch {
+    /* The chosen language still applies for this visit. */
+  }
+}
+
+function languageFromCountry(country) {
+  if (country === "SE") return "sv";
+  if (country === "NO") return "nb";
+  return "en";
+}
+
+function setLanguage(next) {
+  language = next === "sv" || next === "nb" ? next : "en";
+  rebuildFormatters();
+  applyStaticText();
+  if (fatalVisible) {
+    showFatal();
+    return;
+  }
+  if (ratesReady && fromSelect.value && toSelect.value) {
+    const from = fromSelect.value;
+    const to = toSelect.value;
+    fillSelect(fromSelect, from);
+    fillSelect(toSelect, to);
+    renderResult();
+    chartPair.textContent = pairPhrase(from, to);
+  }
+  if (chartNoticeKey && !chartMessage.hidden) showChartMessage(chartNoticeKey, !chartRetry.hidden);
+  updateNote(noteSameCurrency);
+  if (series.length && chartMessage.hidden) renderChart();
+  hideTip();
+  updateLanguageControl();
+}
+
+async function resolveLanguage() {
+  const cached = readCachedLanguage();
+  if (cached) return cached;
+  try {
+    const response = await fetch(GEO_URL, {
+      signal: AbortSignal.timeout(2500),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error("geo");
+    const data = await response.json();
+    const country = typeof data.country === "string" ? data.country.toUpperCase() : "";
+    if (!/^[A-Z]{2}$/.test(country)) throw new Error("geo");
+    const detected = languageFromCountry(country);
+    storeLanguage(detected);
+    return detected;
+  } catch {
+    return "en";
+  }
+}
+
+const langButton = document.querySelector("#lang-button");
+const langMenu = document.querySelector("#lang-menu");
+const langOptions = [...langMenu.querySelectorAll("[data-lang]")];
+
+function closeLangMenu(focusButton) {
+  langMenu.hidden = true;
+  langButton.setAttribute("aria-expanded", "false");
+  if (focusButton) langButton.focus();
+}
+
+function openLangMenu() {
+  langMenu.hidden = false;
+  langButton.setAttribute("aria-expanded", "true");
+  const current = langOptions.find((option) => option.dataset.lang === language) || langOptions[0];
+  current.focus();
+}
+
+function chooseLanguage(next) {
+  if (next !== "sv" && next !== "nb" && next !== "en") return;
+  storeManualLanguage(next);
+  setLanguage(next);
+  closeLangMenu(true);
+}
+
+langButton.addEventListener("click", () => {
+  if (langMenu.hidden) openLangMenu();
+  else closeLangMenu();
+});
+
+langMenu.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-lang]");
+  if (!option) return;
+  chooseLanguage(option.dataset.lang);
+});
+
+langMenu.addEventListener("keydown", (event) => {
+  const index = langOptions.indexOf(document.activeElement);
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeLangMenu(true);
+    return;
+  }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  let next = index < 0 ? 0 : index;
+  if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = langOptions.length - 1;
+  else if (event.key === "ArrowDown") next = (next + 1) % langOptions.length;
+  else next = (next - 1 + langOptions.length) % langOptions.length;
+  langOptions[next].focus();
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (langMenu.hidden || event.target.closest(".lang")) return;
+  closeLangMenu();
+});
+
+const manualLanguage = readManualLanguage();
+setLanguage(manualLanguage || readCachedLanguage() || "en");
+if (!manualLanguage) {
+  resolveLanguage().then((detected) => {
+    if (readManualLanguage()) return;
+    if (detected !== language) setLanguage(detected);
+  });
+}
 init();
