@@ -2,6 +2,7 @@ const API = "https://api.frankfurter.dev/v2";
 const STORAGE_KEY = "valuta-pair";
 const DEFAULT_FROM = "SEK";
 const DEFAULT_TO = "EUR";
+const LEADING_CURRENCIES = ["SEK", "NOK", "DKK", "EUR", "USD"];
 const RANGES = [
   { id: "1M", months: 1, label: "1 månad" },
   { id: "3M", months: 3, label: "3 månader" },
@@ -204,8 +205,15 @@ function storePair(from, to) {
   }
 }
 
-function fillSelect(select, selected) {
+function orderedCurrencyCodes() {
   const codes = [...rates.keys()].sort();
+  const leading = LEADING_CURRENCIES.filter((code) => codes.includes(code));
+  const rest = codes.filter((code) => !leading.includes(code));
+  return [...leading, ...rest];
+}
+
+function fillSelect(select, selected) {
+  const codes = orderedCurrencyCodes();
   select.replaceChildren();
   for (const code of codes) {
     const option = document.createElement("option");
